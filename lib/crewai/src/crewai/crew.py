@@ -677,6 +677,12 @@ class Crew(FlowTrackable, BaseModel):
         self,
         inputs: dict[str, Any] | None = None,
     ) -> CrewOutput | CrewStreamingOutput:
+        # Set _flow_id from context if in a flow execution
+        from crewai.flow.flow_context import get_current_flow_id
+        flow_id = get_current_flow_id()
+        if flow_id:
+            self._flow_id = flow_id
+        
         if self.stream:
             enable_agent_streaming(self.agents)
             ctx = StreamingContext()
@@ -771,6 +777,12 @@ class Crew(FlowTrackable, BaseModel):
         via .result.
         """
         inputs = inputs or {}
+
+        # Set _flow_id from context if in a flow execution
+        from crewai.flow.flow_context import get_current_flow_id
+        flow_id = get_current_flow_id()
+        if flow_id:
+            self._flow_id = flow_id
 
         if self.stream:
             enable_agent_streaming(self.agents)

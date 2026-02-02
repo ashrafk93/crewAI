@@ -39,6 +39,7 @@ class StreamingState(NamedTuple):
     async_queue: asyncio.Queue[StreamChunk | None | Exception] | None
     loop: asyncio.AbstractEventLoop | None
     handler: Callable[[Any, BaseEvent], None]
+    flow_id: str | None = None
 
 
 def _extract_tool_call_info(
@@ -99,6 +100,7 @@ def _create_stream_handler(
     sync_queue: queue.Queue[StreamChunk | None | Exception],
     async_queue: asyncio.Queue[StreamChunk | None | Exception] | None = None,
     loop: asyncio.AbstractEventLoop | None = None,
+    flow_id: str | None = None,
 ) -> Callable[[Any, BaseEvent], None]:
     """Create a stream handler function.
 
@@ -107,20 +109,28 @@ def _create_stream_handler(
         sync_queue: Synchronous queue for chunks.
         async_queue: Optional async queue for chunks.
         loop: Optional event loop for async operations.
+        flow_id: Optional flow ID to filter events (None = accept all).
 
     Returns:
         Handler function that can be registered with the event bus.
     """
 
-    def stream_handler(_: Any, event: BaseEvent) -> None:
+    def stream_handler(source: Any, event: BaseEvent) -> None:
         """Handle LLM stream chunk events and enqueue them.
 
         Args:
-            _: Event source (unused).
+            source: Event source (LLM instance).
             event: The event to process.
         """
         if not isinstance(event, LLMStreamChunkEvent):
             return
+
+        # Filter by flow_id if specified to prevent event bleeding
+        if flow_id is not None:
+            # Check if event has flow_id and matches our flow
+            event_flow_id = getattr(event, 'flow_id', None)
+            if event_flow_id != flow_id:
+                return
 
         chunk = _create_stream_chunk(event, current_task_info)
 
@@ -164,6 +174,7 @@ def create_streaming_state(
     current_task_info: TaskInfo,
     result_holder: list[Any],
     use_async: bool = False,
+    flow_id: str | None = None,
 ) -> StreamingState:
     """Create and register streaming state.
 
@@ -171,6 +182,7 @@ def create_streaming_state(
         current_task_info: Task context info.
         result_holder: List to hold the final result.
         use_async: Whether to use async queue.
+        flow_id: Optional flow ID to filter events for this execution only.
 
     Returns:
         Initialized StreamingState with registered handler.
@@ -183,7 +195,9 @@ def create_streaming_state(
         async_queue = asyncio.Queue()
         loop = asyncio.get_event_loop()
 
-    handler = _create_stream_handler(current_task_info, sync_queue, async_queue, loop)
+    handler = _create_stream_handler(
+        current_task_info, sync_queue, async_queue, loop, flow_id
+    )
     crewai_event_bus.register_handler(LLMStreamChunkEvent, handler)
 
     return StreamingState(
@@ -193,6 +207,7 @@ def create_streaming_state(
         async_queue=async_queue,
         loop=loop,
         handler=handler,
+        flow_id=flow_id,
     )
 
 

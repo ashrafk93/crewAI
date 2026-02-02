@@ -1193,7 +1193,7 @@ class Flow(Generic[T], metaclass=FlowMeta):
             }
 
             state = create_streaming_state(
-                current_task_info, result_holder, use_async=False
+                current_task_info, result_holder, use_async=False, flow_id=self.flow_id
             )
             output_holder: list[CrewStreamingOutput | FlowStreamingOutput] = []
 
@@ -1254,7 +1254,7 @@ class Flow(Generic[T], metaclass=FlowMeta):
             }
 
             state = create_streaming_state(
-                current_task_info, result_holder, use_async=True
+                current_task_info, result_holder, use_async=True, flow_id=self.flow_id
             )
             output_holder: list[CrewStreamingOutput | FlowStreamingOutput] = []
 
@@ -1573,11 +1573,20 @@ class Flow(Generic[T], metaclass=FlowMeta):
                 if future:
                     self._event_futures.append(future)
 
-            result = (
-                await method(*args, **kwargs)
-                if asyncio.iscoroutinefunction(method)
-                else method(*args, **kwargs)
-            )
+            # Set flow_id in context for crews to pick up
+            from crewai.flow.flow_context import set_current_flow_id
+            token = set_current_flow_id(self.flow_id)
+            
+            try:
+                result = (
+                    await method(*args, **kwargs)
+                    if asyncio.iscoroutinefunction(method)
+                    else method(*args, **kwargs)
+                )
+            finally:
+                # Clear flow context
+                from crewai.flow.flow_context import reset_current_flow_id
+                reset_current_flow_id(token)
 
             self._method_outputs.append(result)
             self._method_execution_counts[method_name] = (
