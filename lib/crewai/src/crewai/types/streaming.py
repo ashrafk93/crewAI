@@ -62,6 +62,7 @@ class StreamChunk(BaseModel):
     task_id: str = Field(default="", description="Unique identifier of the task")
     agent_role: str = Field(default="", description="Role of the agent")
     agent_id: str = Field(default="", description="Unique identifier of the agent")
+    response_id: str = Field(default="", description="LLM response ID for filtering")
     tool_call: ToolCallChunk | None = Field(
         default=None, description="Tool call information"
     )

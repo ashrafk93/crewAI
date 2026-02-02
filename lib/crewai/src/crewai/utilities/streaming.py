@@ -89,6 +89,7 @@ def _create_stream_chunk(
         task_id=current_task_info["id"],
         agent_role=event.agent_role or current_task_info["agent_role"],
         agent_id=event.agent_id or current_task_info["agent_id"],
+        response_id=event.response_id or "",
         tool_call=tool_call_chunk,
     )
 
